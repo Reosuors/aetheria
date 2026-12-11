@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Aetheria — Blade of the Violet Star</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0b0714;
+    font-family:"Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color:#fff;
+    touch-action:none; user-select:none; -webkit-user-select:none; }
+  #game { position:fixed; inset:0; }
+  canvas.webgl { display:block; }
+
+  /* ---------- HUD ---------- */
+  #hud { position:fixed; inset:0; pointer-events:none; opacity:0; transition:opacity .8s; z-index:5; }
+  #hud.on { opacity:1; }
+  #hpwrap { position:absolute; top:calc(14px + env(safe-area-inset-top)); left:16px; width:min(240px,42vw); }
+  #hpname { font-size:14px; font-weight:700; letter-spacing:.14em; text-shadow:0 1px 4px rgba(0,0,0,.7); margin-bottom:4px; }
+  #hpname span { color:#c4b5fd; }
+  #hpbar { height:14px; border-radius:8px; background:rgba(10,6,24,.65);
+    border:1px solid rgba(196,181,253,.55); overflow:hidden; }
+  #hpfill { height:100%; width:100%; border-radius:8px;
+    background:linear-gradient(90deg,#7c3aed,#a855f7,#e879f9); transition:width .25s; }
+  #objective { position:absolute; top:calc(12px + env(safe-area-inset-top)); left:50%;
+    transform:translateX(-50%); text-align:center; font-size:14px; font-weight:600;
+    background:rgba(16,10,34,.55); border:1px solid rgba(167,139,250,.45);
+    padding:7px 16px; border-radius:999px; backdrop-filter:blur(4px); white-space:nowrap; }
+  #objective b { color:#fbbf24; }
+  #minimap { position:absolute; top:calc(12px + env(safe-area-inset-top)); right:14px;
+    width:118px; height:118px; border-radius:50%;
+    border:2px solid rgba(196,181,253,.6); background:rgba(14,20,16,.55);
+    box-shadow:0 4px 18px rgba(0,0,0,.45); }
+  #toast { position:absolute; top:22%; left:50%; transform:translate(-50%,-50%);
+    font-size:clamp(18px,4.5vw,30px); font-weight:800; letter-spacing:.06em; text-align:center;
+    text-shadow:0 2px 14px rgba(124,58,237,.9),0 1px 3px #000; opacity:0; transition:opacity .4s; }
+  #vignette { position:fixed; inset:0; pointer-events:none; z-index:4; opacity:0;
+    background:radial-gradient(ellipse at center, transparent 55%, rgba(190,18,60,.55) 100%);
+    transition:opacity .15s; }
+  .dmg { position:fixed; z-index:6; pointer-events:none; font-weight:800; font-size:20px;
+    color:#fde68a; text-shadow:0 1px 3px #000,0 0 8px rgba(245,158,11,.8);
+    transform:translate(-50%,-50%); will-change:transform,opacity; }
+  .dmg.crit { color:#f472b6; font-size:27px; }
+
+  /* ---------- Touch controls ---------- */
+  #joy { position:fixed; left:26px; bottom:calc(30px + env(safe-area-inset-bottom));
+    width:128px; height:128px; border-radius:50%; z-index:7; display:none;
+    background:rgba(30,20,58,.35); border:2px solid rgba(196,181,253,.5); }
+  #joyknob { position:absolute; left:50%; top:50%; width:54px; height:54px; border-radius:50%;
+    transform:translate(-50%,-50%); background:rgba(139,92,246,.75);
+    border:2px solid rgba(237,233,254,.85); box-shadow:0 4px 14px rgba(0,0,0,.5); }
+  .btn { position:fixed; z-index:7; display:none; align-items:center; justify-content:center;
+    border-radius:50%; font-weight:800; letter-spacing:.05em; color:#fff;
+    border:2px solid rgba(237,233,254,.7); text-shadow:0 1px 3px rgba(0,0,0,.6); }
+  .btn:active { filter:brightness(1.35); }
+  #btnAtk { right:26px; bottom:calc(38px + env(safe-area-inset-bottom)); width:88px; height:88px;
+    font-size:17px; background:radial-gradient(circle at 35% 30%,#c084fc,#7c3aed 70%); }
+  #btnJump { right:126px; bottom:calc(24px + env(safe-area-inset-bottom)); width:66px; height:66px;
+    font-size:13px; background:radial-gradient(circle at 35% 30%,#67e8f9,#0369a1 75%); }
+  body.touch #joy { display:block; }
+  body.touch .btn { display:flex; }
+
+  /* ---------- Title / death screens ---------- */
+  .screen { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; padding:24px; }
+  #title { background:linear-gradient(180deg,rgba(20,8,46,.25) 0%,rgba(11,7,20,.15) 45%,rgba(11,7,20,.88) 100%); }
+  #title .star { font-size:44px; color:#e9d5ff; text-shadow:0 0 26px #a855f7; animation:pulse 2.2s infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1);opacity:.85} 50%{transform:scale(1.18);opacity:1} }
+  #title h1 { font-size:clamp(46px,13vw,96px); font-weight:900; letter-spacing:.22em; margin:6px 0 2px;
+    background:linear-gradient(180deg,#fff 25%,#c4b5fd 60%,#8b5cf6);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 3px 16px rgba(124,58,237,.65)); }
+  #title h2 { font-size:clamp(14px,3.8vw,21px); font-weight:600; letter-spacing:.34em;
+    color:#ddd6fe; text-transform:uppercase; }
+  #title p { margin:20px 0 4px; max-width:520px; font-size:15px; line-height:1.55; color:#e7e2f5;
+    text-shadow:0 1px 4px rgba(0,0,0,.8); }
+  .bigbtn { pointer-events:auto; margin-top:26px; padding:15px 58px; font-size:20px; font-weight:800;
+    letter-spacing:.18em; color:#fff; border:none; border-radius:999px; cursor:pointer;
+    background:linear-gradient(180deg,#a855f7,#6d28d9);
+    box-shadow:0 8px 30px rgba(124,58,237,.65),inset 0 1px 0 rgba(255,255,255,.45); }
+  .bigbtn:active { transform:scale(.97); }
+  #title .hint { margin-top:18px; font-size:12.5px; color:#b8aee0; letter-spacing:.05em; }
+  #death { background:rgba(24,4,16,.72); display:none; }
+  #death h1 { font-size:clamp(34px,9vw,60px); font-weight:900; letter-spacing:.14em; color:#fda4af;
+    text-shadow:0 0 30px rgba(225,29,72,.8); }
+  #death p { margin-top:10px; color:#ffe4e6; font-size:16px; }
+  #loading { background:#0b0714; z-index:20; }
+  #loading .star { font-size:40px; color:#c4b5fd; animation:pulse 1.4s infinite; }
+  #loading p { margin-top:14px; letter-spacing:.3em; font-size:13px; color:#a78bfa; }
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="vignette"></div>
+
+<div id="hud">
+  <div id="hpwrap">
+    <div id="hpname">KAEL <span>✦ Lv.1</span></div>
+    <div id="hpbar"><div id="hpfill"></div></div>
+  </div>
+  <div id="objective">✦ Stars <b id="objStars">0/12</b> &nbsp;·&nbsp; ⚔ Monsters <b id="objMon">0/10</b></div>
+  <canvas id="minimap" width="236" height="236"></canvas>
+  <div id="toast"></div>
+</div>
+
+<div id="joy"><div id="joyknob"></div></div>
+<div class="btn" id="btnAtk">ATK</div>
+<div class="btn" id="btnJump">JUMP</div>
+
+<div class="screen" id="title">
+  <div class="star">✦</div>
+  <h1>AETHERIA</h1>
+  <h2>Blade of the Violet Star</h2>
+  <p>The Violet Star shattered over the valley of Aetheria. Gather its 12 fallen shards,
+     drive back the shadow slimes, and restore the light.</p>
+  <button class="bigbtn" id="btnStart">▶ &nbsp;START</button>
+  <div class="hint" id="ctrlHint">WASD move · drag mouse camera · SPACE jump · click / J attack · SHIFT sprint</div>
+</div>
+
+<div class="screen" id="death">
+  <h1>YOU FELL</h1>
+  <p>The Violet Star still needs you, Kael.</p>
+  <button class="bigbtn" id="btnRespawn">RISE AGAIN</button>
+</div>
+
+<div class="screen" id="loading">
+  <div class="star">✦</div>
+  <p>LOADING AETHERIA…</p>
+</div>
+
+<script src="js/three.min.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
