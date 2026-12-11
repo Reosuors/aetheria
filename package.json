@@ -1,0 +1,15 @@
+{
+  "name": "aetheria-apk",
+  "version": "1.0.0",
+  "description": "Aetheria — Blade of the Violet Star (Genshin-style 3D action game)",
+  "main": "index.js",
+  "scripts": { "test": "echo \"Error: no test specified\" && exit 1" },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/cli": "^6.2.4",
+    "@capacitor/core": "^6.2.4"
+  }
+}
