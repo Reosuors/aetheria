@@ -13,9 +13,14 @@ on:
     tags:
       - "v*"
 
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -33,7 +38,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - run: npm ci
+      - name: Install dependencies
+        timeout-minutes: 10
+        run: npm ci --no-audit --no-fund --fetch-retries=3 --fetch-retry-mintimeout=10000 --fetch-retry-maxtimeout=60000
       # The android/ project is generated here in CI (not committed to the repo),
       # so the repo stays text-only. Capacitor reads appId/appName from
       # capacitor.config.json.
