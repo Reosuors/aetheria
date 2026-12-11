@@ -20,13 +20,12 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          accept-android-sdk-licenses: true
-      - name: Install Android SDK packages
+      # The GitHub runner image already includes the Android SDK (platforms,
+      # build-tools, accepted licences), so no SDK setup step is needed.
+      - name: Show Android SDK contents
         run: |
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
       - uses: actions/setup-node@v5
         with:
           node-version: "20"
